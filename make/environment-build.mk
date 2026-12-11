@@ -187,6 +187,8 @@ LUAROCKS_MIRROR		= http://rocks.moonscript.org
 PYPI_MIRROR		= https://files.pythonhosted.org/packages/source
 
 NI_GITHUB		= $(GITHUB)/neutrino-images
+# Override only the ni-neutrino repository host when building a fork.
+NI_NEUTRINO_GITHUB	?= $(NI_GITHUB)
 NI_GITHUB_WITH_TOKEN	= $(GITHUB_WITH_TOKEN)/neutrino-images
 NI_BITBUCKET		= $(BITBUCKET_SSH):neutrino-images
 
