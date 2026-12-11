@@ -63,6 +63,16 @@ jobs:
           git status --short
           df -h /
 
+      - name: Cache downloads and ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            download
+            ~/.ccache
+          key: ni-build-${{ runner.os }}-${{ hashFiles('package/**/*.mk', 'make/*.mk', 'config.local') }}
+          restore-keys: |
+            ni-build-${{ runner.os }}-
+
       - name: Match NI shell requirement
         run: sudo ln -sf /bin/bash /bin/sh
 
@@ -70,19 +80,23 @@ jobs:
         run: make toolcheck 2>&1 | tee .log/toolcheck.log
         shell: bash
 
+      - name: Fast-fail test for zlib download
+        run: make host-zlib NI_NEUTRINO_GITHUB=https://github.com 2>&1 | tee .log/zlib-test.log
+        shell: bash
+
       - name: Initialize toolchain and sources
-        run: make init NI_NEUTRINO_GITHUB=https://github.com/thc08 2>&1 | tee .log/init.log
+        run: make init NI_NEUTRINO_GITHUB=https://github.com 2>&1 | tee .log/init.log
         shell: bash
 
       - name: Build E4HD Ultra image
-        run: make image NI_NEUTRINO_GITHUB=https://github.com/thc08 2>&1 | tee .log/image.log
+        run: make image NI_NEUTRINO_GITHUB=https://github.com 2>&1 | tee .log/image.log
         shell: bash
 
       - name: Show image files
         if: always()
         run: |
           echo "Image output:"
-          find staging/images -maxdepth 2 -type f -printf '%p %s bytes\\n' 2>/dev/null || true
+          find staging/images -maxdepth 2 -type f -printf '%p %s bytes\n' 2>/dev/null || true
           echo "Disk:"
           df -h /
 
