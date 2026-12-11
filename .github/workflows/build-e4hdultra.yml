@@ -49,7 +49,7 @@ jobs:
 
       - name: Configure E4HD Ultra and fork sources
         run: |
-          mkdir -p download .log
+          mkdir -p download .log .build
           cat > config.local <<'EOF'
           MAINTAINER = GitHub Actions
           BOXMODEL = e4hdultra
