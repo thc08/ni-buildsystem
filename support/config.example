@@ -68,13 +68,8 @@ MAINTAINER = $(shell whoami)
 # Neutrino uses PIP
 #BS_PACKAGE_NEUTRINO_PIP = y
 
-# Neutrino uses SoftCSA (software descrambling for CSA-ALT channels)
-# requires OSCam; only for armbox/mipsbox, not coolstream
-#BS_PACKAGE_NEUTRINO_SOFTCSA = y
-
-# dmxcsa kernel module descrambles CSA-ALT instead of SoftCSA
-# prebuilt module (oe-alliance) for the hd5x, hd6x and Vu+ boxes;
-# turns BS_PACKAGE_NEUTRINO_SOFTCSA off on these boxes
+# dmxcsa: prebuilt NI kernel module for AXAS E4HD 4K Ultra and Mut@nt HD51
+# enabled by default on these two boxes; set n to disable
 #BS_PACKAGE_DMXCSA = n
 
 # opkg feed of the .ipk add-ons (hd5x, hd6x and Vu+ boxes); the image looks
