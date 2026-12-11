@@ -1,5 +1,5 @@
 name: Build NI E4HD Ultra
-# One receiver target per run to keep the free hosted runner within its limits.
+# One receiver target per run to keep the free hosted runner within its limits..
 
 on:
   workflow_dispatch:
