@@ -77,15 +77,15 @@ jobs:
         shell: bash
 
       - name: Fast-fail test for zlib download
-        run: make host-zlib NI_NEUTRINO_GITHUB=https://github.com{{ github.repository_owner }} 2>&1 | tee .log/zlib-test.log
+        run: make host-zlib NI_NEUTRINO_GITHUB=https://github.com/${{ github.repository_owner }} 2>&1 | tee .log/zlib-test.log
         shell: bash
 
       - name: Initialize toolchain and sources
-        run: make init NI_NEUTRINO_GITHUB=https://github.com{{ github.repository_owner }} 2>&1 | tee .log/init.log
+        run: make init NI_NEUTRINO_GITHUB=https://github.com/${{ github.repository_owner }} 2>&1 | tee .log/init.log
         shell: bash
 
       - name: Build E4HD Ultra image
-        run: make image NI_NEUTRINO_GITHUB=https://github.com{{ github.repository_owner }} 2>&1 | tee .log/image.log
+        run: make image NI_NEUTRINO_GITHUB=https://github.com/${{ github.repository_owner }} 2>&1 | tee .log/image.log
         shell: bash
 
       - name: Show image files
