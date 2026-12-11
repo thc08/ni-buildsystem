@@ -22,12 +22,11 @@ jobs:
       - name: Free runner disk space
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
-            /usr/local/share/powershell /usr/share/swift \
+            /usr/local/share/powershell /usr/local/share/swift \
             /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
           sudo docker system prune -af || true
           sudo apt-get clean
           df -h /
-
       - name: Check out buildsystem fork
         uses: actions/checkout@v4
         with:
@@ -46,7 +45,6 @@ jobs:
             gperf bison help2man texinfo flex libncurses-dev \
             libltdl-dev libglib2.0-dev libssl-dev libcurl4-openssl-dev \
             g++-multilib
-
       - name: Configure E4HD Ultra and fork sources
         run: |
           mkdir -p download .log .build
@@ -62,7 +60,6 @@ jobs:
           grep -q 'NEUTRINO_SITE = $(NI_NEUTRINO_GITHUB)' package/neutrino/neutrino.mk
           git status --short
           df -h /
-
       - name: Cache downloads and ccache
         uses: actions/cache@v4
         with:
@@ -72,7 +69,6 @@ jobs:
           key: ni-build-${{ runner.os }}-${{ hashFiles('package/**/*.mk', 'make/*.mk', 'config.local') }}
           restore-keys: |
             ni-build-${{ runner.os }}-
-
       - name: Match NI shell requirement
         run: sudo ln -sf /bin/bash /bin/sh
 
@@ -81,15 +77,15 @@ jobs:
         shell: bash
 
       - name: Fast-fail test for zlib download
-        run: make host-zlib NI_NEUTRINO_GITHUB=https://github.com 2>&1 | tee .log/zlib-test.log
+        run: make host-zlib NI_NEUTRINO_GITHUB=https://github.com{{ github.repository_owner }} 2>&1 | tee .log/zlib-test.log
         shell: bash
 
       - name: Initialize toolchain and sources
-        run: make init NI_NEUTRINO_GITHUB=https://github.com 2>&1 | tee .log/init.log
+        run: make init NI_NEUTRINO_GITHUB=https://github.com{{ github.repository_owner }} 2>&1 | tee .log/init.log
         shell: bash
 
       - name: Build E4HD Ultra image
-        run: make image NI_NEUTRINO_GITHUB=https://github.com 2>&1 | tee .log/image.log
+        run: make image NI_NEUTRINO_GITHUB=https://github.com{{ github.repository_owner }} 2>&1 | tee .log/image.log
         shell: bash
 
       - name: Show image files
@@ -99,7 +95,6 @@ jobs:
           find staging/images -maxdepth 2 -type f -printf '%p %s bytes\n' 2>/dev/null || true
           echo "Disk:"
           df -h /
-
       - name: Upload image and build logs
         if: always()
         uses: actions/upload-artifact@v4
