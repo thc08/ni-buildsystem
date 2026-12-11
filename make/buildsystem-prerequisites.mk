@@ -33,7 +33,7 @@ $(GENERIC_PC):
 
 $(SOURCE_DIR)/$(NI_NEUTRINO): | $(SOURCE_DIR)
 	$(CD) $(SOURCE_DIR); \
-		git clone $(NI_GITHUB)/$(@F).git
+		git clone $(NI_NEUTRINO_GITHUB)/$(@F).git
 ifeq ($(NI_ADMIN),true)
 	$(CD) $(@); \
 		git remote add --no-tags tango  $(GITHUB)/tangocash/tc-neutrino.git; \
