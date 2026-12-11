@@ -6,8 +6,8 @@
 
 ZLIB_VERSION = 1.3.2
 ZLIB_DIR = zlib-$(ZLIB_VERSION)
-ZLIB_SOURCE = zlib-$(ZLIB_VERSION).tar.xz
-ZLIB_SITE = https://zlib.net
+ZLIB_SOURCE = zlib-$(ZLIB_VERSION).tar.gz
+ZLIB_SITE = https://zlib.net/fossils
 
 ZLIB_CONF_ENV = \
 	$(TARGET_CONFIGURE_ENV) \
