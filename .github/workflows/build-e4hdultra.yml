@@ -63,6 +63,9 @@ jobs:
           git status --short
           df -h /
 
+      - name: Match NI shell requirement
+        run: sudo ln -sf /bin/bash /bin/sh
+
       - name: Check build tools
         run: make toolcheck 2>&1 | tee .log/toolcheck.log
         shell: bash
