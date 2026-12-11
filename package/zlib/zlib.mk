@@ -7,8 +7,7 @@
 ZLIB_VERSION = 1.3.2
 ZLIB_DIR = zlib-$(ZLIB_VERSION)
 ZLIB_SOURCE = zlib-$(ZLIB_VERSION).tar.xz
-#ZLIB_SITE = https://zlib.net
-ZLIB_SITE = https://github.com/madler/zlib/releases/download/v$(ZLIB_VERSION)
+ZLIB_SITE = https://zlib.net
 
 ZLIB_CONF_ENV = \
 	$(TARGET_CONFIGURE_ENV) \
