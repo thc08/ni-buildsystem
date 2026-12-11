@@ -1,0 +1,94 @@
+name: Build NI E4HD Ultra
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - work/dmxcsa-no-softcsa
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e4hdultra-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/share/powershell /usr/share/swift \
+            /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
+          sudo docker system prune -af || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Check out buildsystem fork
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git subversion mercurial cvs curl wget \
+            tar lzma zip unzip bzip2 gzip xz-utils \
+            gawk grep sed findutils bc ncurses-bin \
+            build-essential ccache automake autoconf libtool libtool-bin \
+            patch pkg-config gettext autopoint intltool gtk-doc-tools \
+            gperf bison help2man texinfo flex libncurses-dev \
+            libltdl-dev libglib2.0-dev libssl-dev libcurl4-openssl-dev \
+            g++-multilib
+
+      - name: Configure E4HD Ultra and fork sources
+        run: |
+          mkdir -p download .log
+          cat > config.local <<'EOF'
+          MAINTAINER = GitHub Actions
+          BOXMODEL = e4hdultra
+          BS_PACKAGE_NEUTRINO_FLAVOUR = ni
+          BS_PACKAGE_NEUTRINO_BRANCH = work/dmxcsa-no-softcsa
+          BS_PACKAGE_DMXCSA = y
+          EOF
+          # Fetch ni-neutrino from the user's fork; all other NI sources stay upstream.
+          grep -q 'NI_NEUTRINO_GITHUB' make/environment-build.mk
+          grep -q 'NEUTRINO_SITE = $(NI_NEUTRINO_GITHUB)' package/neutrino/neutrino.mk
+          git status --short
+          df -h /
+
+      - name: Check build tools
+        run: make toolcheck 2>&1 | tee .log/toolcheck.log
+        shell: bash
+
+      - name: Initialize toolchain and sources
+        run: make init NI_NEUTRINO_GITHUB=https://github.com/thc08 2>&1 | tee .log/init.log
+        shell: bash
+
+      - name: Build E4HD Ultra image
+        run: make image NI_NEUTRINO_GITHUB=https://github.com/thc08 2>&1 | tee .log/image.log
+        shell: bash
+
+      - name: Show image files
+        if: always()
+        run: |
+          echo "Image output:"
+          find staging/images -maxdepth 2 -type f -printf '%p %s bytes\\n' 2>/dev/null || true
+          echo "Disk:"
+          df -h /
+
+      - name: Upload image and build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ni-e4hdultra-image-and-logs
+          path: |
+            staging/images/**
+            .log/*.log
+          if-no-files-found: warn
+          retention-days: 14
