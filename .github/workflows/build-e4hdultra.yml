@@ -1,5 +1,5 @@
 name: Build NI E4HD Ultra
-# One receiver target per run to keep the free hosted runner within its limits..
+# One receiver target per run to keep the free hosted runner within its limits.
 
 on:
   workflow_dispatch:
@@ -27,6 +27,7 @@ jobs:
           sudo docker system prune -af || true
           sudo apt-get clean
           df -h /
+
       - name: Check out buildsystem fork
         uses: actions/checkout@v4
         with:
@@ -45,6 +46,7 @@ jobs:
             gperf bison help2man texinfo flex libncurses-dev \
             libltdl-dev libglib2.0-dev libssl-dev libcurl4-openssl-dev \
             g++-multilib
+
       - name: Configure E4HD Ultra and fork sources
         run: |
           mkdir -p download .log .build
@@ -55,20 +57,36 @@ jobs:
           BS_PACKAGE_NEUTRINO_BRANCH = work/dmxcsa-no-softcsa
           BS_PACKAGE_DMXCSA = y
           EOF
-          # Fetch ni-neutrino from the user's fork; all other NI sources stay upstream.
           grep -q 'NI_NEUTRINO_GITHUB' make/environment-build.mk
           grep -q 'NEUTRINO_SITE = $(NI_NEUTRINO_GITHUB)' package/neutrino/neutrino.mk
           git status --short
           df -h /
-      - name: Cache downloads and ccache
-        uses: actions/cache@v4
+
+      - name: Restore downloads and ccache
+        id: cache-restore
+        uses: actions/cache/restore@v4
         with:
           path: |
             download
             ~/.ccache
-          key: ni-build-${{ runner.os }}-${{ hashFiles('package/**/*.mk', 'make/*.mk', 'config.local') }}
+          key: ni-build-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
             ni-build-${{ runner.os }}-
+
+      - name: Pre-fetch mtd-utils via HTTPS mirror (avoid FTP timeout)
+        run: |
+          MTD_VER=$(grep -E 'MTD_UTILS_VER\s*=' package/mtd-utils/mtd-utils.mk make/*.mk 2>/dev/null | head -n1 | awk -F'=' '{print $2}' | xargs || true)
+          if [ -n "$MTD_VER" ]; then
+            for EXT in tar.bz2 tar.xz tar.gz; do
+              FILE="mtd-utils-${MTD_VER}.${EXT}"
+              if [ ! -f "download/${FILE}" ]; then
+                curl -fsL --retry 3 "https://buildroot.net{FILE}" -o "download/${FILE}" && break || rm -f "download/${FILE}"
+                curl -fsL --retry 3 "https://yoctoproject.org{FILE}" -o "download/${FILE}" && break || rm -f "download/${FILE}"
+              fi
+            done
+          fi
+        shell: bash
+
       - name: Match NI shell requirement
         run: sudo ln -sf /bin/bash /bin/sh
 
@@ -77,16 +95,31 @@ jobs:
         shell: bash
 
       - name: Fast-fail test for zlib download
-        run: make host-zlib NI_NEUTRINO_GITHUB=https://github.com/${{ github.repository_owner }} 2>&1 | tee .log/zlib-test.log
+        run: |
+          REPO_BASE="https://github.com/${{ github.repository_owner }}"
+          make host-zlib NI_NEUTRINO_GITHUB="$REPO_BASE" 2>&1 | tee .log/zlib-test.log
         shell: bash
 
       - name: Initialize toolchain and sources
-        run: make init NI_NEUTRINO_GITHUB=https://github.com/${{ github.repository_owner }} 2>&1 | tee .log/init.log
+        run: |
+          REPO_BASE="https://github.com/${{ github.repository_owner }}"
+          make init NI_NEUTRINO_GITHUB="$REPO_BASE" 2>&1 | tee .log/init.log
         shell: bash
 
       - name: Build E4HD Ultra image
-        run: make image NI_NEUTRINO_GITHUB=https://github.com/${{ github.repository_owner }} 2>&1 | tee .log/image.log
+        run: |
+          REPO_BASE="https://github.com/${{ github.repository_owner }}"
+          make image NI_NEUTRINO_GITHUB="$REPO_BASE" 2>&1 | tee .log/image.log
         shell: bash
+
+      - name: Save downloads and ccache (even on failure)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            download
+            ~/.ccache
+          key: ni-build-${{ runner.os }}-${{ github.run_id }}
 
       - name: Show image files
         if: always()
@@ -95,6 +128,7 @@ jobs:
           find staging/images -maxdepth 2 -type f -printf '%p %s bytes\n' 2>/dev/null || true
           echo "Disk:"
           df -h /
+
       - name: Upload image and build logs
         if: always()
         uses: actions/upload-artifact@v4
