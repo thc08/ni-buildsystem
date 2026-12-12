@@ -7,7 +7,7 @@
 OPENSSH_VERSION = $(if $(filter $(BOXTYPE),coolstream),9.3p2,9.4p1)
 OPENSSH_DIR = openssh-$(OPENSSH_VERSION)
 OPENSSH_SOURCE = openssh-$(OPENSSH_VERSION).tar.gz
-OPENSSH_SITE = https://artfiles.org/openbsd/OpenSSH/portable
+OPENSSH_SITE = https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable
 
 OPENSSH_DEPENDENCIES = openssl zlib
 
