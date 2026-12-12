@@ -1,0 +1,142 @@
+name: Build NI E4HD Ultra
+# One receiver target per run to keep the free hosted runner within its limits.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - work/dmxcsa-no-softcsa
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e4hdultra-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/share/powershell /usr/local/share/swift \
+            /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
+          sudo docker system prune -af || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Check out buildsystem fork
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git subversion mercurial cvs curl wget \
+            tar lzma zip unzip bzip2 gzip xz-utils \
+            gawk grep sed findutils bc ncurses-bin \
+            build-essential ccache automake autoconf libtool libtool-bin \
+            patch pkg-config gettext autopoint intltool gtk-doc-tools \
+            gperf bison help2man texinfo flex libncurses-dev \
+            libltdl-dev libglib2.0-dev libssl-dev libcurl4-openssl-dev \
+            g++-multilib
+
+      - name: Configure E4HD Ultra and fork sources
+        run: |
+          mkdir -p download .log .build
+          cat > config.local <<'EOF'
+          MAINTAINER = GitHub Actions
+          BOXMODEL = e4hdultra
+          BS_PACKAGE_NEUTRINO_FLAVOUR = ni
+          BS_PACKAGE_NEUTRINO_BRANCH = work/dmxcsa-no-softcsa
+          BS_PACKAGE_DMXCSA = y
+          EOF
+          grep -q 'NI_NEUTRINO_GITHUB' make/environment-build.mk
+          grep -q 'NEUTRINO_SITE = $(NI_NEUTRINO_GITHUB)' package/neutrino/neutrino.mk
+          git status --short
+          df -h /
+
+      - name: Restore downloads and ccache
+        id: cache-restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            download
+            ~/.ccache
+          key: ni-build-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            ni-build-${{ runner.os }}-
+          
+
+      - name: Pre-fetch mtd-utils via HTTPS mirror (avoid FTP timeout)
+        run: |
+          MTD_VER=$(grep -E 'MTD_UTILS_VER\s*=' package/mtd-utils/mtd-utils.mk make/*.mk 2>/dev/null | head -n1 | awk -F'=' '{print $2}' | xargs || true)
+          if [ -n "$MTD_VER" ]; then
+            for EXT in tar.bz2 tar.xz tar.gz; do
+              FILE="mtd-utils-${MTD_VER}.${EXT}"
+              if [ ! -f "download/${FILE}" ]; then
+                curl -fsL --retry 3 "https://buildroot.net{FILE}" -o "download/${FILE}" && break || rm -f "download/${FILE}"
+                curl -fsL --retry 3 "https://yoctoproject.org{FILE}" -o "download/${FILE}" && break || rm -f "download/${FILE}"
+              fi
+            done
+          fi
+        shell: bash
+
+      - name: Match NI shell requirement
+        run: sudo ln -sf /bin/bash /bin/sh
+
+      - name: Check build tools
+        run: make toolcheck 2>&1 | tee .log/toolcheck.log
+        shell: bash
+
+      - name: Fast-fail test for zlib download
+        run: |
+          REPO_BASE="https://github.com/${{ github.repository_owner }}"
+          make host-zlib NI_NEUTRINO_GITHUB="$REPO_BASE" 2>&1 | tee .log/zlib-test.log
+        shell: bash
+
+      - name: Initialize toolchain and sources
+        run: |
+          REPO_BASE="https://github.com/${{ github.repository_owner }}"
+          make init NI_NEUTRINO_GITHUB="$REPO_BASE" 2>&1 | tee .log/init.log
+        shell: bash
+
+      - name: Build E4HD Ultra image
+        run: |
+          REPO_BASE="https://github.com/${{ github.repository_owner }}"
+          make image NI_NEUTRINO_GITHUB="$REPO_BASE" 2>&1 | tee .log/image.log
+        shell: bash
+
+      - name: Save downloads and ccache (even on failure)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            download
+            ~/.ccache
+          key: ni-build-${{ runner.os }}-${{ github.run_id }}
+
+      - name: Show image files
+        if: always()
+        run: |
+          echo "Image output:"
+          find staging/images -maxdepth 2 -type f -printf '%p %s bytes\n' 2>/dev/null || true
+          echo "Disk:"
+          df -h /
+
+      - name: Upload image and build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ni-e4hdultra-image-and-logs
+          path: |
+            staging/images/**
+            .log/*.log
+          if-no-files-found: warn
+          retention-days: 14

@@ -56,24 +56,15 @@ BS_PACKAGE_NEUTRINO_AUDIODEC_FFMPEG ?= y
 # neutrino: use pip
 BS_PACKAGE_NEUTRINO_PIP ?= y
 
-# neutrino: use softcsa
-BS_PACKAGE_NEUTRINO_SOFTCSA ?= y
+# dmxcsa: use the prebuilt NI kernel module on the two supported targets.
+BS_PACKAGE_DMXCSA ?= y
 
-# dmxcsa: the in-kernel CSA-ALT descrambler (package/dmxcsa), on the boxes
-# with a module of the release; it takes over the CSA-ALT channels, so
-# neutrino goes without SoftCSA there
-BS_PACKAGE_DMXCSA ?= n
-
-DMXCSA_BOXMODELS = \
-	hd51 bre2ze4k h7 e4hdultra protek4k \
-	hd60 hd61 multibox multiboxse \
-	vusolo4k vuduo4k vuduo4kse vuultimo4k vuzero4k vuuno4k vuuno4kse vuduo
+DMXCSA_BOXMODELS = hd51 e4hdultra
 
 NI_DMXCSA = n
 ifeq ($(BS_PACKAGE_DMXCSA),y)
   ifneq ($(filter $(BOXMODEL),$(DMXCSA_BOXMODELS)),)
     NI_DMXCSA = y
-    override BS_PACKAGE_NEUTRINO_SOFTCSA = n
   endif
 endif
 

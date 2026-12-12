@@ -6,8 +6,8 @@
 
 U_BOOT_VERSION = 2021.04
 U_BOOT_DIR = u-boot-$(U_BOOT_VERSION)
-U_BOOT_SOURCE = u-boot-$(U_BOOT_VERSION).tar.bz2
-U_BOOT_SITE = ftp://ftp.denx.de/pub/u-boot
+U_BOOT_SOURCE = v$(U_BOOT_VERSION).tar.gz
+U_BOOT_SITE = https://github.com/u-boot/u-boot/archive/refs/tags
 
 # -----------------------------------------------------------------------------
 

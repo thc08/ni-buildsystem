@@ -8,7 +8,7 @@ NEUTRINO_VERSION = $(BS_PACKAGE_NEUTRINO_BRANCH)
 NEUTRINO_DIR = $(NEUTRINO_FLAVOUR)
 NEUTRINO_SOURCE = $(NEUTRINO_FLAVOUR)
 ifeq ($(BS_PACKAGE_NEUTRINO_FLAVOUR),ni)
-NEUTRINO_SITE = https://github.com/neutrino-images
+NEUTRINO_SITE = $(NI_NEUTRINO_GITHUB)
 else ifeq ($(BS_PACKAGE_NEUTRINO_FLAVOUR),tc)
 NEUTRINO_SITE = $(TC_GITHUB)
 else ifeq ($(BS_PACKAGE_NEUTRINO_FLAVOUR),tuxbox)
@@ -187,8 +187,7 @@ else
 endif
 
 # what only ni-neutrino and its fork tc-neutrino have: the web interface and
-# API docs, MCP, PythonAPI (above) and SoftCSA; tuxbox-neutrino brings its
-# own web interface
+# API docs, MCP and PythonAPI (above); tuxbox-neutrino brings its own web interface
 ifneq ($(filter $(BS_PACKAGE_NEUTRINO_FLAVOUR),ni tc),)
 
   ifeq ($(BS_PACKAGE_NEUTRINO_API_DOC),y)
@@ -225,12 +224,6 @@ ifneq ($(filter $(BS_PACKAGE_NEUTRINO_FLAVOUR),ni tc),)
     NEUTRINO_DEPENDENCIES += qrcode-generator
   endif
 
-  ifeq ($(BS_PACKAGE_NEUTRINO_SOFTCSA),y)
-    ifneq ($(BOXTYPE),coolstream)
-      NEUTRINO_DEPENDENCIES += libdvbcsa
-      NEUTRINO_CONF_OPTS += --enable-softcsa
-    endif
-  endif
 
 endif
 
