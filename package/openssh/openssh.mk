@@ -5,9 +5,11 @@
 ################################################################################
 
 OPENSSH_VERSION = $(if $(filter $(BOXTYPE),coolstream),9.3p2,9.4p1)
-OPENSSH_DIR = openssh-$(OPENSSH_VERSION)
-OPENSSH_SOURCE = openssh-$(OPENSSH_VERSION).tar.gz
-OPENSSH_SITE = https://artfiles.org/openbsd/OpenSSH/portable
+OPENSSH_TAG = V_$(subst p,P,$(subst .,_,$(OPENSSH_VERSION)))
+OPENSSH_DIR = openssh-portable-$(OPENSSH_TAG)
+OPENSSH_SOURCE = $(OPENSSH_TAG).tar.gz
+OPENSSH_SITE = https://github.com/openssh/openssh-portable/archive/refs/tags
+OPENSSH_AUTORECONF = YES
 
 OPENSSH_DEPENDENCIES = openssl zlib
 

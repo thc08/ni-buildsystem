@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/test-ni-dmxcsa-image.yml'
       - 'package/dmxcsa/dmxcsa.mk'
+      - 'package/openssh/openssh.mk'
       - 'support/config.example'
   workflow_dispatch:
 
