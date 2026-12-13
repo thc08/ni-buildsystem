@@ -82,9 +82,20 @@ jobs:
           path: |
             download
             ~/.ccache
-          key: ni-dmxcsa-ubuntu-22.04-v1
+          key: ni-dmxcsa-ubuntu-22.04-v2
           restore-keys: |
             ni-dmxcsa-ubuntu-22.04-
+
+      - name: Cache OpenSSH 9.4p1 source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p download
+          archive="download/V_9_4_P1.tar.gz"
+          curl -fL --retry 3 --retry-delay 5 \
+            "https://github.com/openssh/openssh-portable/archive/refs/tags/V_9_4_P1.tar.gz" \
+            -o "$archive"
+          echo "fbe648c3c43c768987520f7b92f1bada57878ebb4f9b5116c989de341686eaa2  $archive" | sha256sum -c -
 
       - name: Fast-fail test for zlib download
         shell: bash
