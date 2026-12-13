@@ -2,40 +2,33 @@
 #
 # dmxcsa - in-kernel CSA-ALT descrambler
 #
-# Built from thc08/dmxcsa-modules against the exact NI kernel build.
+# Prebuilt module from the NI-compatible 2.0.0 release. The release contains
+# modules built against the exact Neutrino-Images kernels.
 #
 ################################################################################
 
-DMXCSA_VERSION = master
-DMXCSA_DIR = dmxcsa-modules.git
-DMXCSA_SOURCE = dmxcsa-modules.git
-DMXCSA_SITE = https://github.com/thc08
-DMXCSA_SITE_METHOD = git
+DMXCSA_VERSION = 2.0.0
+DMXCSA_DIR =
+DMXCSA_SOURCE = dmxcsa-ni_$(BOXMODEL)-$(KERNEL_VERSION).ko
+DMXCSA_SITE = https://github.com/oe-alliance-kernels/dmxcsa-modules/releases/download/$(DMXCSA_VERSION)
 
-define DMXCSA_FETCH_TAGS
-	git -C $(DL_DIR)/$(DMXCSA_SOURCE) fetch -q --tags --force origin
-	git -C $(DL_DIR)/$(DMXCSA_SOURCE) checkout -q -B master origin/master
+# The module is built against the NI kernel; install it without modification.
+define DMXCSA_INSTALL_MODULE
+	$(INSTALL_DATA) -D $(DL_DIR)/$(DMXCSA_SOURCE) $(TARGET_modulesdir)/extra/dmxcsa.ko
 endef
-DMXCSA_POST_DOWNLOAD_HOOKS += DMXCSA_FETCH_TAGS
+DMXCSA_INDIVIDUAL_HOOKS += DMXCSA_INSTALL_MODULE
 
-define DMXCSA_SUBMODULES
-	git -C $(PKG_BUILD_DIR) submodule -q update --init
+# Load after the DVB demux node is available.
+define DMXCSA_INSTALL_INIT_SCRIPT
+	$(INSTALL_EXEC) -D $(PKG_FILES_DIR)/dmxcsa.init $(TARGET_sysconfdir)/init.d/dmxcsa
+	$(UPDATE-RC.D) dmxcsa start 66 S .
 endef
-DMXCSA_POST_EXTRACT_HOOKS += DMXCSA_SUBMODULES
+DMXCSA_INDIVIDUAL_HOOKS += DMXCSA_INSTALL_INIT_SCRIPT
 
-DMXCSA_STD = $(shell $(TARGET_CC) -std=gnu17 -E -x c /dev/null > /dev/null 2>&1 && echo -std=gnu17)
-
-DMXCSA_MAKE_OPTS = \
-	-C src \
-	KERNELDIR=$(BUILD_DIR)/$(KERNEL_DIR) \
-	DMXCSA_BOX=$(BOXMODEL) \
-	$(if $(DMXCSA_STD),KCFLAGS=$(DMXCSA_STD)) \
-	modules
-
-define DMXCSA_INSTALL_CMDS
-	$(TARGET_STRIP) --strip-debug -R .comment -R .note.GNU-stack $(PKG_BUILD_DIR)/src/dmxcsa.ko
-	$(INSTALL_DATA) -D $(PKG_BUILD_DIR)/src/dmxcsa.ko $(TARGET_modulesdir)/extra/dmxcsa.ko
+define DMXCSA_LINUX_RUN_DEPMOD
+	$(LINUX_RUN_DEPMOD)
 endef
+DMXCSA_TARGET_FINALIZE_HOOKS += DMXCSA_LINUX_RUN_DEPMOD
 
-dmxcsa: kernel.do_compile | $(TARGET_DIR)
-	$(call kernel-module)
+dmxcsa: | $(TARGET_DIR)
+	$(call individual-package,$(PKG_NO_EXTRACT) $(PKG_NO_PATCHES))
