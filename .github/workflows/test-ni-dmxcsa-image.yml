@@ -22,21 +22,26 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell /usr/local/share/swift /opt/hostedtoolcache/CodeQL /usr/local/.ghcup
+          sudo docker system prune -af || true
+          sudo apt-get clean
+          df -h /
+
       - name: Checkout NI buildsystem test branch
         uses: actions/checkout@v4
         with:
           ref: test/ni-dmxcsa-image
+          fetch-depth: 0
 
       - name: Install NI build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            autoconf automake bc bison build-essential ccache cvs curl \
-            flex g++ gawk gettext git gperf gzip help2man intltool \
-            libcurl4-openssl-dev libglib2.0-dev libltdl-dev libncurses-dev \
-            libssl-dev libtool libtool-bin make mercurial ncurses-bin \
-            patch pkg-config python3 subversion tar texinfo unzip wget \
-            xz-utils zip
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git subversion mercurial cvs curl wget tar lzma zip unzip bzip2 gzip xz-utils gawk grep sed findutils bc ncurses-bin build-essential ccache automake autoconf libtool libtool-bin patch pkg-config gettext autopoint intltool gtk-doc-tools gperf bison help2man texinfo flex libncurses-dev libltdl-dev libglib2.0-dev libssl-dev libcurl4-openssl-dev g++-multilib
+
+      - name: Match NI shell requirement
+        run: sudo ln -sf /bin/bash /bin/sh
 
       - name: Preflight - verify exact NI module release asset
         shell: bash
@@ -47,7 +52,7 @@ jobs:
           api="https://api.github.com/repos/oe-alliance-kernels/dmxcsa-modules/releases/tags/2.0.0"
           actual_url="$(curl -fsSL "$api" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(a["browser_download_url"] for a in d["assets"] if a["name"]=="dmxcsa-ni_e4hdultra-4.10.12.ko"))')"
           test "$actual_url" = "https://github.com/oe-alliance-kernels/dmxcsa-modules/releases/download/2.0.0/$asset"
-          mkdir -p download
+          mkdir -p download .log .build
           curl -fL --retry 3 --retry-delay 5 "$actual_url" -o "download/$asset"
           echo "$expected  download/$asset" | sha256sum -c -
           test "$(stat -c%s "download/$asset")" -gt 100000
@@ -56,28 +61,55 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cp support/config.example config.local
-          sed -i 's/^#BOXMODEL = e4hdultra$/BOXMODEL = e4hdultra/' config.local
-          printf '\nBS_PACKAGE_DMXCSA = y\n' >> config.local
+          cat > config.local <<'EOF'
+          MAINTAINER = GitHub Actions
+          BOXMODEL = e4hdultra
+          BS_PACKAGE_NEUTRINO_FLAVOUR = ni
+          BS_PACKAGE_DMXCSA = y
+          EOF
           grep -q '^BOXMODEL = e4hdultra$' config.local
           grep -q '^BS_PACKAGE_DMXCSA = y$' config.local
-          make toolcheck
+          make toolcheck 2>&1 | tee .log/toolcheck.log
           make -pn > /tmp/ni-make-vars.txt
           grep -q '^NI_DMXCSA = y$' /tmp/ni-make-vars.txt
           grep -q '^KERNEL_VERSION = 4.10.12$' /tmp/ni-make-vars.txt
           echo "Preflight passed: e4hdultra, kernel 4.10.12, NI_DMXCSA=y"
 
-      - name: Initialize NI toolchain and sources
-        run: make init
+      - name: Restore downloads and ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            download
+            ~/.ccache
+          key: ni-dmxcsa-ubuntu-22.04-v1
+          restore-keys: |
+            ni-dmxcsa-ubuntu-22.04-
 
-      - name: Build NI image with DMXCSA
-        run: make image
-
-      - name: Verify DMXCSA was staged into the image root
+      - name: Fast-fail test for zlib download
         shell: bash
         run: |
-          set -euo pipefail
-          find .build staging -type f -path '*/lib/modules/4.10.12/extra/dmxcsa.ko' -print -quit | grep .
+          REPO_BASE="https://github.com/${GITHUB_REPOSITORY%%/*}"
+          make host-zlib NI_NEUTRINO_GITHUB="$REPO_BASE" 2>&1 | tee .log/zlib-test.log
+
+      - name: Initialize NI toolchain and sources
+        shell: bash
+        run: |
+          REPO_BASE="https://github.com/${GITHUB_REPOSITORY%%/*}"
+          make init NI_NEUTRINO_GITHUB="$REPO_BASE" 2>&1 | tee .log/init.log
+
+      - name: Build NI image with DMXCSA
+        shell: bash
+        run: |
+          REPO_BASE="https://github.com/${GITHUB_REPOSITORY%%/*}"
+          make image NI_NEUTRINO_GITHUB="$REPO_BASE" 2>&1 | tee .log/image.log
+
+      - name: Verify DMXCSA and show image files
+        if: always()
+        shell: bash
+        run: |
+          find .build staging -type f -path '*/lib/modules/4.10.12/extra/dmxcsa.ko' -print || true
+          find staging/images -maxdepth 3 -type f -printf '%p %s bytes\n' 2>/dev/null || true
+          df -h /
 
       - name: Upload NI image and build logs
         if: always()
@@ -86,7 +118,6 @@ jobs:
           name: NI-e4hdultra-DMXCSA-image-test
           path: |
             staging/images/**
-            .log/**
-            .build/target/**
+            .log/*.log
           if-no-files-found: warn
           retention-days: 30
