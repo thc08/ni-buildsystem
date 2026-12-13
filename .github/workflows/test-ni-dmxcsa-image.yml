@@ -1,0 +1,92 @@
+name: Test NI image with DMXCSA - AXAS E4HD Ultra
+
+on:
+  push:
+    branches:
+      - test/ni-dmxcsa-image
+    paths:
+      - '.github/workflows/test-ni-dmxcsa-image.yml'
+      - 'package/dmxcsa/dmxcsa.mk'
+      - 'support/config.example'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ni-dmxcsa-e4hdultra-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout NI buildsystem test branch
+        uses: actions/checkout@v4
+        with:
+          ref: test/ni-dmxcsa-image
+
+      - name: Install NI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            autoconf automake bc bison build-essential ccache cvs curl \
+            flex g++ gawk gettext git gperf gzip help2man intltool \
+            libcurl4-openssl-dev libglib2.0-dev libltdl-dev libncurses-dev \
+            libssl-dev libtool libtool-bin make mercurial ncurses-bin \
+            patch pkg-config python3 subversion tar texinfo unzip wget \
+            xz-utils zip
+
+      - name: Preflight - verify exact NI module release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset="dmxcsa-ni_e4hdultra-4.10.12.ko"
+          expected="d593e820c088a5d0341d40f11380df07f83a26d99aa95e92511579d4e391f3c2"
+          api="https://api.github.com/repos/oe-alliance-kernels/dmxcsa-modules/releases/tags/2.0.0"
+          actual_url="$(curl -fsSL "$api" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(a["browser_download_url"] for a in d["assets"] if a["name"]=="dmxcsa-ni_e4hdultra-4.10.12.ko"))')"
+          test "$actual_url" = "https://github.com/oe-alliance-kernels/dmxcsa-modules/releases/download/2.0.0/$asset"
+          mkdir -p download
+          curl -fL --retry 3 --retry-delay 5 "$actual_url" -o "download/$asset"
+          echo "$expected  download/$asset" | sha256sum -c -
+          test "$(stat -c%s "download/$asset")" -gt 100000
+
+      - name: Configure only AXAS E4HD Ultra and enable NI DMXCSA
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp support/config.example config.local
+          sed -i 's/^#BOXMODEL = e4hdultra$/BOXMODEL = e4hdultra/' config.local
+          printf '\nBS_PACKAGE_DMXCSA = y\n' >> config.local
+          grep -q '^BOXMODEL = e4hdultra$' config.local
+          grep -q '^BS_PACKAGE_DMXCSA = y$' config.local
+          make toolcheck
+          make -pn > /tmp/ni-make-vars.txt
+          grep -q '^NI_DMXCSA = y$' /tmp/ni-make-vars.txt
+          grep -q '^KERNEL_VERSION = 4.10.12$' /tmp/ni-make-vars.txt
+          echo "Preflight passed: e4hdultra, kernel 4.10.12, NI_DMXCSA=y"
+
+      - name: Initialize NI toolchain and sources
+        run: make init
+
+      - name: Build NI image with DMXCSA
+        run: make image
+
+      - name: Verify DMXCSA was staged into the image root
+        shell: bash
+        run: |
+          set -euo pipefail
+          find .build staging -type f -path '*/lib/modules/4.10.12/extra/dmxcsa.ko' -print -quit | grep .
+
+      - name: Upload NI image and build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NI-e4hdultra-DMXCSA-image-test
+          path: |
+            staging/images/**
+            .log/**
+            .build/target/**
+          if-no-files-found: warn
+          retention-days: 30
