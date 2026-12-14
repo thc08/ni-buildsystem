@@ -33,7 +33,7 @@ jobs:
       - name: Checkout NI buildsystem test branch
         uses: actions/checkout@v4
         with:
-          ref: test/ni-dmxcsa-image
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Install NI build dependencies
